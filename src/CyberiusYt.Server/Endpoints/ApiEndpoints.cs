@@ -5,9 +5,17 @@ namespace CyberiusYt.Server.Endpoints;
 
 public static class ApiEndpoints
 {
+    /// <summary>499 Client Closed Request — константы для него в StatusCodes нет.</summary>
+    private const int ClientClosedRequest = 499;
+ 
     public static IEndpointRouteBuilder MapApi(this IEndpointRouteBuilder app)
     {
         var api = app.MapGroup("/api");
+ 
+        // Проверка живости для HEALTHCHECK в Dockerfile и для оркестратора.
+        // Намеренно вне /api и без обращения к yt-dlp: отвечает на вопрос
+        // «процесс жив и слушает порт», а не «внешние зависимости в порядке».
+        app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
  
         // Предпросмотр: название, канал, обложка, максимальная высота кадра.
         // Нужен, чтобы не предлагать 1080p там, где его физически нет.
@@ -31,7 +39,7 @@ public static class ApiEndpoints
             }
             catch (OperationCanceledException)
             {
-                return Results.StatusCode(StatusCodes.Status499ClientClosedRequest);
+                return Results.StatusCode(ClientClosedRequest);
             }
         });
  
