@@ -1,0 +1,69 @@
+﻿@page "/jobs"
+@implements IDisposable
+@inject JobHub Hub
+
+<PageTitle>Загрузки</PageTitle>
+
+<PageShell Title="Загрузки"
+           Subtitle="Готовые файлы хранятся несколько часов, потом удаляются автоматически.">
+
+    <HeaderContent>
+        <div class="badge-row">
+            @if (_completed > 0)
+            {
+                <SBadge Level="SBadgeLevel.Success">@_completed готово</SBadge>
+            }
+            @if (_failed > 0)
+            {
+                <SBadge Level="SBadgeLevel.Error">@_failed с ошибкой</SBadge>
+            }
+        </div>
+    </HeaderContent>
+
+    <ChildContent>
+        <ConnectionBanner />
+
+        @if (Hub.Jobs.Count == 0)
+        {
+            <SEmpty Title="Здесь пока ничего нет"
+                    Description="Готовые файлы появятся в этом списке и будут доступны несколько часов." />
+        }
+        else
+        {
+            @foreach (var job in Hub.Jobs)
+            {
+                <JobCard Job="job" OnError="@(ShowError)" @key="job.Id" />
+            }
+        }
+
+        @if (_error is not null)
+        {
+            <SAlert Level="SAlertLevel.Error" Title="Не вышло" Dismissible>
+                @_error
+            </SAlert>
+        }
+    </ChildContent>
+</PageShell>
+
+@code {
+    private string? _error;
+
+    private int _completed => Hub.Jobs.Count(job => job.Status == JobStatus.Completed);
+    private int _failed => Hub.Jobs.Count(job => job.Status == JobStatus.Failed);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Hub.Changed += OnHubChanged;
+        await Hub.EnsureConnectedAsync();
+    }
+
+    private void OnHubChanged() => InvokeAsync(StateHasChanged);
+
+    private void ShowError(string message)
+    {
+        _error = message;
+        StateHasChanged();
+    }
+
+    public void Dispose() => Hub.Changed -= OnHubChanged;
+}

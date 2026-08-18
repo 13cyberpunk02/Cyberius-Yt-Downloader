@@ -1,0 +1,265 @@
+/* Здесь только раскладка и типографика приложения.
+   Всё остальное — стекло, неон, радиусы, кнопки — приходит из SollyUI.
+
+   Цвета текста завязаны на атрибут data-solly-theme, который выставляется
+   в index.html до загрузки Blazor. Это единственный контракт с библиотекой,
+   в котором я уверен, поэтому собственные элементы красятся через него,
+   а не через угаданные имена токенов. Если в solly.css есть переменная
+   вроде --s-fg — замените значения ниже на неё, будет надёжнее. */
+
+[data-solly-theme="dark"] {
+    --app-title: #eaf4f6;
+    --app-text: #c6d4d8;
+    --app-muted: #8b9ba1;
+    --app-rule: rgba(255, 255, 255, 0.08);
+}
+
+[data-solly-theme="light"] {
+    --app-title: #0e1719;
+    --app-text: #2b3a3f;
+    --app-muted: #5d6d73;
+    --app-rule: rgba(0, 0, 0, 0.1);
+}
+
+/* ---------- раскладка ---------- */
+
+.app-main {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+/* ---------- типографика ---------- */
+
+.page-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--app-rule);
+}
+
+.page-title {
+    margin: 0;
+    color: var(--app-title);
+    font-size: clamp(1.6rem, 4vw, 2.15rem);
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+}
+
+.page-subtitle {
+    margin: 0;
+    color: var(--app-muted);
+    font-size: 0.95rem;
+    max-width: 52ch;
+}
+
+.section-title {
+    margin: 0.75rem 0 0;
+    color: var(--app-text);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+}
+
+/* ---------- сайдбар ---------- */
+
+/* Бренд рендерится внутри BrandContent у SSidebar — здесь только точка-акцент
+   и метка окружения. Цвет точки берётся из hue-токена библиотеки, поэтому
+   при смене палитры через SollyThemeService она перекрасится вместе со всем. */
+
+.brand-dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    background: hsl(var(--s-h, 174) var(--s-s, 80%) 58%);
+    box-shadow: 0 0 0.5rem hsl(var(--s-h, 174) var(--s-s, 80%) 58% / 0.8);
+}
+
+.brand-env {
+    margin-left: auto;
+    color: var(--app-muted);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    opacity: 0.75;
+}
+
+/* ---------- форма ---------- */
+
+.url-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+}
+
+.url-row > :first-child {
+    flex: 1 1 24rem;
+    min-width: 0;
+}
+
+.quality-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.25rem 0;
+}
+
+/* ---------- карточка задачи ---------- */
+
+.job-card {
+    display: flex;
+    gap: 1.25rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+.job-card__thumb {
+    width: 150px;
+    max-width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 0.5rem;
+    display: block;
+}
+
+.job-card__body {
+    flex: 1 1 18rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    min-width: 0;
+}
+
+.job-card__meta {
+    display: flex;
+    gap: 1.1rem;
+    margin: 0;
+    color: var(--app-muted);
+    font-size: 0.85rem;
+    /* Моноширинные цифры: без этого скорость и таймер дёргают вёрстку
+       при каждом обновлении прогресса, а оно приходит четыре раза в секунду. */
+    font-variant-numeric: tabular-nums;
+}
+
+.job-card__actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.job-card__link {
+    text-decoration: none;
+}
+
+.conn-banner__hint {
+    color: var(--app-muted);
+    font-size: 0.88rem;
+    margin: 0.5rem 0;
+}
+
+/* ---------- служебное ---------- */
+
+.boot {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    font-family: system-ui, sans-serif;
+    color: #8b9ba1;
+}
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    padding: 0.75rem 1.25rem;
+    background: #2b0f14;
+    color: #ffd9de;
+    box-shadow: 0 -1px 8px rgba(0, 0, 0, 0.4);
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    float: right;
+}
+
+@media (max-width: 640px) {
+    .app-main {
+        padding: 1.25rem 0.9rem 3rem;
+    }
+
+    .job-card__thumb {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* ---------- PageShell ---------- */
+
+.page-head__extra {
+    margin-top: 0.5rem;
+}
+
+.page-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* ---------- готовый файл ---------- */
+
+.job-card__file {
+    margin: 0;
+    color: var(--app-text);
+    /* Имена файлов от yt-dlp бывают очень длинными и без пробелов —
+       без переноса они распирают карточку по горизонтали. */
+    overflow-wrap: anywhere;
+}
+
+.job-card__size {
+    margin-left: 0.6rem;
+    color: var(--app-muted);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* ---------- шапка списка ---------- */
+
+.list-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.list-head .section-title {
+    margin: 0;
+}

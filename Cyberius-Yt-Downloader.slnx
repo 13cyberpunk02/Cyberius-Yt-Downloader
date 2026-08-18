@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CyberiusYt.Client/CyberiusYt.Client.csproj" />
+    <Project Path="src/CyberiusYt.Server/CyberiusYt.Server.csproj" />
+    <Project Path="src/CyberiusYt.Shared/CyberiusYt.Shared.csproj" />
+  </Folder>
+</Solution>

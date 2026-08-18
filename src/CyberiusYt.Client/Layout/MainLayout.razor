@@ -1,0 +1,56 @@
+﻿@inherits LayoutComponentBase
+
+<SAmbient />
+
+<SShell Floating CollapsedWidth="5rem">
+    <SidebarContent>
+        <SSidebar>
+            <BrandContent>
+                <span class="brand-dot"></span>
+                <span>Cyberius</span>
+                <span class="brand-env">@Env</span>
+            </BrandContent>
+
+            <ChildContent>
+                <SNavGroup Label="Загрузка" />
+                <SNavLink Href="" Icon="@SIcons.Home" Match="NavLinkMatch.All">Загрузки</SNavLink>
+            </ChildContent>
+
+            <FooterContent>
+                <SCollapseButton />
+            </FooterContent>
+        </SSidebar>
+    </SidebarContent>
+
+    <HeaderContent>
+        <SHeader>
+            <StartContent>
+                <SBadge Level="@(Hub.IsConnected ? SBadgeLevel.Success : SBadgeLevel.Neutral)"
+                        Pulse="@Hub.IsConnected">
+                    @(Hub.IsConnected ? "На связи" : "Нет связи")
+                </SBadge>
+            </StartContent>
+            <ChildContent>
+                <SThemeToggle />
+            </ChildContent>
+        </SHeader>
+    </HeaderContent>
+
+    <ChildContent>
+        <div class="app-main">
+            @Body
+        </div>
+    </ChildContent>
+</SShell>
+
+<SToastHost />
+
+@code {
+    [Inject] private JobHub Hub { get; set; } = null!;
+
+    private string Env => OperatingSystem.IsBrowser() ? "WASM" : "SERVER";
+
+    protected override void OnInitialized() => Hub.Changed += Refresh;
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+}

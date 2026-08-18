@@ -1,0 +1,42 @@
+﻿@inject JobHub Hub
+
+@if (Hub.ConnectionError is not null)
+{
+    <SAlert Level="SAlertLevel.Error" Title="Нет связи с сервером">
+        <p>
+            Не удалось подключиться к @Hub.HubUrl — @Hub.ConnectionError
+        </p>
+        <p class="conn-banner__hint">
+            Ответ 405 на запрос negotiate означает, что адрес ведёт на раздачу
+            статики, а не на SignalR. Запустите проект сервера — он раздаёт
+            клиента сам. Если клиент поднят отдельным процессом, укажите адрес
+            сервера в <code>wwwroot/appsettings.Development.json</code>.
+        </p>
+        <SButton Variant="SVariant.Default" OnClick="@(RetryAsync)" Disabled="@_retrying">
+            @(_retrying ? "Подключаюсь…" : "Повторить")
+        </SButton>
+    </SAlert>
+}
+else if (!Hub.IsConnected)
+{
+    <SAlert Level="SAlertLevel.Warning" Title="Восстанавливаю соединение">
+        Список задач может отставать.
+    </SAlert>
+}
+
+@code {
+    private bool _retrying;
+
+    private async Task RetryAsync()
+    {
+        _retrying = true;
+        try
+        {
+            await Hub.RetryAsync();
+        }
+        finally
+        {
+            _retrying = false;
+        }
+    }
+}

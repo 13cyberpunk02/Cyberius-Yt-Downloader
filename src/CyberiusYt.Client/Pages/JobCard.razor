@@ -1,0 +1,206 @@
+﻿@inject DownloadApi Api
+
+<SCard Eyebrow="@Job.Quality.ToDisplayName()"
+       Title="@DisplayTitle"
+       Icon="@StatusIcon"
+       Variant="@(Job.IsActive ? SCardVariant.Neon : SCardVariant.Default)">
+
+    <ActionsContent>
+        <SBadge Level="@StatusLevel" Pulse="@Job.IsActive">@StatusLabel</SBadge>
+    </ActionsContent>
+
+    <ChildContent>
+        <div class="job-card">
+            @if (!string.IsNullOrEmpty(Job.ThumbnailUrl))
+            {
+                <img class="job-card__thumb" src="@Job.ThumbnailUrl" alt="" loading="lazy" />
+            }
+
+            <div class="job-card__body">
+                @if (Job.Status == JobStatus.Failed)
+                {
+                    <SAlert Level="SAlertLevel.Error" Title="Скачать не получилось">
+                        @Job.Error
+                    </SAlert>
+                }
+                else if (Job.Status == JobStatus.Cancelled)
+                {
+                    <SAlert Level="SAlertLevel.Info" Title="Отменено">
+                        Задача остановлена, временные файлы удалены.
+                    </SAlert>
+                }
+                else if (Job.Status == JobStatus.Completed)
+                {
+                    <p class="job-card__file">
+                        @Job.FileName
+                        <span class="job-card__size">@FormatSize(Job.FileSizeBytes)</span>
+                    </p>
+                }
+                else
+                {
+                    <SProgress Value="@ProgressValue"
+                               ShowValue="@(Job.Percent >= 0)"
+                               Label="@StatusLabel" />
+
+                    @if (Job.Speed is not null || Job.Eta is not null || Job.TotalSize is not null)
+                    {
+                        <p class="job-card__meta">
+                            @if (Job.Speed is not null)
+                            {
+                                <span>@Job.Speed</span>
+                            }
+                            @if (Job.Eta is not null)
+                            {
+                                <span>осталось @Job.Eta</span>
+                            }
+                            @if (Job.TotalSize is not null)
+                            {
+                                <span>из @Job.TotalSize</span>
+                            }
+                        </p>
+                    }
+                }
+            </div>
+        </div>
+    </ChildContent>
+
+    <FooterContent>
+        @if (Job.CanDownload)
+        {
+            <a class="job-card__link" href="@Api.FileUrl(Job.Id)" download>
+                <SButton Variant="SVariant.Primary" Icon="@SIcons.Check">Сохранить файл</SButton>
+            </a>
+        }
+
+        <div style="flex:1"></div>
+
+        @if (Job.IsActive)
+        {
+            <SButton Variant="SVariant.Ghost" OnClick="@(CancelAsync)" Disabled="@_busy">
+                Отменить
+            </SButton>
+        }
+        else
+        {
+            <SButton Variant="SVariant.Ghost" OnClick="@(DeleteAsync)" Disabled="@_busy">
+                Убрать
+            </SButton>
+        }
+    </FooterContent>
+</SCard>
+
+@code {
+    [Parameter, EditorRequired] public DownloadJob Job { get; set; } = null!;
+    [Parameter] public EventCallback<string> OnError { get; set; }
+
+    private bool _busy;
+
+    /// <summary>
+    /// Первые пару секунд после создания задачи названия ещё нет — сервер
+    /// только идёт за метаданными. Показываем ссылку, чтобы карточка
+    /// не выглядела пустой и было понятно, какая именно это загрузка.
+    /// </summary>
+    private string DisplayTitle =>
+        !string.IsNullOrWhiteSpace(Job.Title) ? Job.Title : ShortUrl;
+
+    private string ShortUrl
+    {
+        get
+        {
+            if (!Uri.TryCreate(Job.Url, UriKind.Absolute, out var uri))
+                return Job.Url;
+
+            // Разбираем запрос вручную: тянуть System.Web в WASM ради одного
+            // параметра не стоит, тримминг такие ссылки не любит.
+            foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var separator = pair.IndexOf('=');
+                if (separator > 0 && pair[..separator] == "v")
+                    return Uri.UnescapeDataString(pair[(separator + 1)..]);
+            }
+
+            return uri.Host + uri.AbsolutePath;
+        }
+    }
+
+    // Percent == -1 означает, что yt-dlp не знает общий размер
+    // (живой эфир, отдача без Content-Length).
+    private double ProgressValue => Job.Percent < 0 ? 0 : Job.Percent;
+
+    private string StatusLabel => Job.Status switch
+    {
+        JobStatus.Queued => "В очереди",
+        JobStatus.FetchingInfo => "Читаю данные",
+        JobStatus.Downloading => "Скачиваю",
+        JobStatus.Processing => "Собираю видео и звук",
+        JobStatus.Completed => "Готово",
+        JobStatus.Failed => "Ошибка",
+        JobStatus.Cancelled => "Отменено",
+        _ => Job.Status.ToString()
+    };
+
+    private SBadgeLevel StatusLevel => Job.Status switch
+    {
+        JobStatus.Completed => SBadgeLevel.Success,
+        JobStatus.Failed => SBadgeLevel.Error,
+        JobStatus.Cancelled => SBadgeLevel.Neutral,
+        _ => SBadgeLevel.Info
+    };
+
+    private string StatusIcon => Job.Status switch
+    {
+        JobStatus.Completed => SIcons.Check,
+        JobStatus.Failed => SIcons.CircleAlert,
+        JobStatus.Cancelled => SIcons.Circle,
+        _ => SIcons.Layers
+    };
+
+    private async Task CancelAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Api.CancelAsync(Job.Id);
+        }
+        catch (ApiException ex)
+        {
+            await OnError.InvokeAsync(ex.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Api.DeleteAsync(Job.Id);
+        }
+        catch (ApiException ex)
+        {
+            await OnError.InvokeAsync(ex.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        string[] units = ["Б", "КБ", "МБ", "ГБ"];
+        double value = bytes;
+        var unit = 0;
+
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+
+        return $"{value:0.#} {units[unit]}";
+    }
+}

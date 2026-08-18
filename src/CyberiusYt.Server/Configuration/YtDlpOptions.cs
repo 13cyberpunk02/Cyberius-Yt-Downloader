@@ -1,0 +1,65 @@
+﻿namespace CyberiusYt.Server.Configuration;
+
+public sealed class YtDlpOptions
+{
+    public const string SectionName = "YtDlp";
+ 
+    /// <summary>Путь к бинарнику yt-dlp. "yt-dlp" — если он лежит в PATH.</summary>
+    public string ExecutablePath { get; set; } = "yt-dlp";
+ 
+    /// <summary>Путь к ffmpeg. Пустая строка — yt-dlp ищет его сам в PATH.</summary>
+    public string FfmpegPath { get; set; } = "";
+ 
+    /// <summary>Корень, куда складываются папки задач. Каждая задача — своя подпапка по Guid.</summary>
+    public string WorkRoot { get; set; } = "";
+ 
+    /// <summary>Сколько скачиваний крутится параллельно.</summary>
+    public int MaxConcurrentDownloads { get; set; } = 2;
+ 
+    /// <summary>Потолок на одну задачу. yt-dlp прибивается по таймауту.</summary>
+    public int DownloadTimeoutMinutes { get; set; } = 45;
+ 
+    /// <summary>Таймаут на получение метаданных (`yt-dlp -J`).</summary>
+    public int ProbeTimeoutSeconds { get; set; } = 60;
+ 
+    /// <summary>Через сколько часов после завершения файлы задачи удаляются.</summary>
+    public int RetentionHours { get; set; } = 6;
+ 
+    /// <summary>Как часто крутится уборщик.</summary>
+    public int CleanupIntervalMinutes { get; set; } = 15;
+ 
+    /// <summary>Хосты, с которых разрешено качать. Пустой список = разрешено всё (не делайте так на публичном сервере).</summary>
+    public string[] AllowedHosts { get; set; } =
+    [
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "youtu.be"
+    ];
+ 
+    /// <summary>Куки файлом в формате Netscape. Единственный вариант на сервере, где браузера нет.</summary>
+    public string CookiesFile { get; set; } = "";
+ 
+    /// <summary>
+    /// Забирать куки прямо из браузера: "firefox", "chrome", "edge", "brave".
+    /// Работает только там, где браузер реально установлен под тем же пользователем,
+    /// от которого запущен процесс. Если задано и это, и CookiesFile — приоритет у файла.
+    /// </summary>
+    public string CookiesFromBrowser { get; set; } = "";
+ 
+    /// <summary>
+    /// Аварийный люк: любые дополнительные аргументы yt-dlp одной строкой каждый.
+    /// Пригодится, когда YouTube в очередной раз что-то поменяет и обходной
+    /// флаг понадобится раньше, чем правка кода.
+    /// </summary>
+    public string[] ExtraArguments { get; set; } = [];
+ 
+    /// <summary>Ограничение скорости, напр. "5M". Пусто — без лимита.</summary>
+    public string RateLimit { get; set; } = "";
+ 
+    public string ResolveWorkRoot() =>
+        string.IsNullOrWhiteSpace(WorkRoot)
+            ? Path.Combine(Path.GetTempPath(), "ytdlp-jobs")
+            : WorkRoot;
+}
