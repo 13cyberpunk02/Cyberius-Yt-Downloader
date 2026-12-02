@@ -2,9 +2,9 @@
 @implements IDisposable
 @inject JobHub Hub
 
-<PageTitle>Все загрузки — Cyberius</PageTitle>
+<PageTitle>Загрузки</PageTitle>
 
-<PageShell Title="Все загрузки"
+<PageShell Title="Загрузки"
            Subtitle="Готовые файлы хранятся несколько часов, потом удаляются автоматически.">
 
     <HeaderContent>
@@ -25,23 +25,20 @@
 
         @if (Hub.Jobs.Count == 0)
         {
-            <SEmpty Icon="@SIcons.Layers"
-                    Title="Здесь пока ничего нет"
+            <SEmpty Title="Здесь пока ничего нет"
                     Text="Готовые файлы появятся в этом списке и будут доступны несколько часов." />
         }
         else
         {
-            <div class="jobs__list">
-                @foreach (var job in Hub.Jobs)
-                {
-                    <JobCard Job="job" OnError="@(ShowError)" @key="job.Id" />
-                }
-            </div>
+            @foreach (var job in Hub.Jobs)
+            {
+                <JobCard Job="job" OnError="@(ShowError)" @key="job.Id" />
+            }
         }
 
         @if (_error is not null)
         {
-            <SAlert Level="SAlertLevel.Error" Title="Не получилось" Dismissible OnDismiss="() => _error = null">
+            <SAlert Level="SAlertLevel.Error" Title="Не вышло" Dismissible>
                 @_error
             </SAlert>
         }

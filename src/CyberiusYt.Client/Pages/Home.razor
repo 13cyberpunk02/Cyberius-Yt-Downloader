@@ -3,150 +3,96 @@
 @inject DownloadApi Api
 @inject JobHub Hub
 
-<PageTitle>Скачать видео — Cyberius</PageTitle>
+<PageTitle>Загрузчик видео</PageTitle>
 
-<header class="hero">
-    <h1 class="hero__title">Скачать видео и музыку</h1>
-    <p class="hero__lead">
-        Вставьте ссылку — файл соберётся на сервере. Вкладку можно закрыть, загрузка не прервётся.
-    </p>
-    <ul class="sources" aria-label="Поддерживаемые сайты">
-        <li class="src src--yt">YouTube</li>
-        <li class="src src--yt">Shorts</li>
-        <li class="src src--ig">Instagram Reels</li>
-    </ul>
-</header>
+<PageShell Title="Загрузчик видео"
+           Subtitle="YouTube, YouTube Shorts и Instagram Reels. Вставьте ссылку и нажмите «Скачать». Название и обложка подтянутся сами, файл соберётся на сервере — вкладку можно закрыть.">
 
-<ConnectionBanner />
-
-<SCard Variant="SCardVariant.Neon">
-    <ChildContent>
-        @* Форма — ради Enter: отправка по клавише работает без JS. *@
-        <form class="dl-form" @onsubmit="StartAsync" @onsubmit:preventDefault>
-            <div class="dl-form__row">
-                <SInput @bind-Value="_url"
-                        Icon="@SIcons.Search"
-                        Placeholder="Ссылка на YouTube, Shorts или Instagram Reels"
-                        Clearable
-                        Disabled="@_starting"
-                        Class="dl-form__input" />
-
-                <SButton Type="submit"
-                         Variant="SVariant.Primary"
-                         Disabled="@(_starting || string.IsNullOrWhiteSpace(_url))">
-                    @(_starting ? "Добавляю…" : "Скачать")
-                </SButton>
-            </div>
-
-            @if (DetectedSource != MediaSourceKind.Unknown)
-            {
-                <p class="dl-form__detected">
-                    Распознано: <span class="src @DetectedSource.CssClass()">@DetectedSource.DisplayName()</span>
-                </p>
-            }
-
-            <div class="dl-form__options">
-                <div class="option">
-                    <span class="option__label">Формат</span>
-                    <div class="seg" role="radiogroup" aria-label="Формат">
-                        <button type="button" role="radio" aria-checked="@(!_audio)"
-                                class="seg__item @(!_audio ? "is-active" : null)"
-                                @onclick="() => _audio = false">
-                            Видео <small>MP4</small>
-                        </button>
-                        <button type="button" role="radio" aria-checked="@_audio"
-                                class="seg__item @(_audio ? "is-active" : null)"
-                                @onclick="() => _audio = true">
-                            Аудио <small>MP3</small>
-                        </button>
-                    </div>
-                </div>
-
-                @if (!_audio)
-                {
-                    <div class="option">
-                        <span class="option__label">Качество</span>
-                        <div class="seg" role="radiogroup" aria-label="Качество">
-                            @foreach (var preset in VideoPresets)
-                            {
-                                var current = preset;
-                                <button type="button" role="radio" aria-checked="@(current == _videoQuality)"
-                                        class="seg__item @(current == _videoQuality ? "is-active" : null)"
-                                        @onclick="() => _videoQuality = current">
-                                    @(current == QualityPreset.Best ? "Макс." : current.ToDisplayName())
-                                </button>
-                            }
-                        </div>
-                    </div>
-                }
-            </div>
-
-            @if (_error is not null)
-            {
-                <SAlert Level="SAlertLevel.Error" Title="Не получилось" Dismissible OnDismiss="() => _error = null">
-                    @_error
-                </SAlert>
-            }
-        </form>
-    </ChildContent>
-</SCard>
-
-<section class="jobs">
-    <div class="jobs__head">
-        <h2 class="jobs__title">
-            Загрузки
-            @if (Hub.Jobs.Count > 0)
-            {
-                <span class="jobs__count">@Hub.Jobs.Count</span>
-            }
-        </h2>
-
-        <div class="jobs__tools">
+    <HeaderContent>
+        <div class="badge-row">
             @if (ActiveCount > 0)
             {
                 <SBadge Pulse>@ActiveCount в работе</SBadge>
             }
+            @if (ReadyCount > 0)
+            {
+                <SBadge Level="SBadgeLevel.Success">@ReadyCount готово</SBadge>
+            }
+        </div>
+    </HeaderContent>
+
+    <ChildContent>
+        <ConnectionBanner />
+
+        <SCard Title="Новая загрузка" Icon="@SIcons.Search" Variant="SCardVariant.Neon">
+            <ChildContent>
+                <div class="url-row">
+                    <SInput @bind-Value="_url"
+                            Placeholder="https://youtube.com/shorts/... или https://instagram.com/reel/..."
+                            Disabled="@_starting" />
+
+                    <SButton Variant="SVariant.Primary"
+                             Icon="@SIcons.Check"
+                             OnClick="@(StartAsync)"
+                             Disabled="@(_starting || string.IsNullOrWhiteSpace(_url))">
+                        @(_starting ? "Добавляю…" : "Скачать")
+                    </SButton>
+                </div>
+
+                <div class="quality-row">
+                    @foreach (var preset in Enum.GetValues<QualityPreset>())
+                    {
+                        var current = preset;
+                        <SButton Variant="@(current == _quality ? SVariant.Primary : SVariant.Ghost)"
+                                 OnClick="@(() => _quality = current)">
+                            @current.ToDisplayName()
+                        </SButton>
+                    }
+                </div>
+
+                @if (_error is not null)
+                {
+                    <SAlert Level="SAlertLevel.Error" Title="Не вышло" Dismissible>
+                        @_error
+                    </SAlert>
+                }
+            </ChildContent>
+        </SCard>
+
+        <div class="list-head">
+            <h2 class="section-title">Загрузки</h2>
             @if (Finished.Count > 0)
             {
-                <button type="button" class="link-btn" @onclick="ClearFinishedAsync" disabled="@_clearing">
+                <SButton Variant="SVariant.Ghost" OnClick="@(ClearFinishedAsync)" Disabled="@_clearing">
                     Очистить завершённые
-                </button>
+                </SButton>
             }
         </div>
-    </div>
 
-    @if (Hub.Jobs.Count == 0)
-    {
-        <SEmpty Icon="@SIcons.Layers"
-                Title="Пока пусто"
-                Text="Вставьте ссылку выше — загрузка появится здесь и будет обновляться в реальном времени." />
-    }
-    else
-    {
-        <div class="jobs__list">
+        @if (Hub.Jobs.Count == 0)
+        {
+            <SEmpty Title="Пока пусто"
+                    Text="Вставьте ссылку выше — задача появится здесь и будет обновляться в реальном времени." />
+        }
+        else
+        {
             @foreach (var job in Hub.Jobs)
             {
-                <JobCard Job="job" OnError="ShowError" @key="job.Id" />
+                <JobCard Job="job" OnError="@(ShowError)" @key="job.Id" />
             }
-        </div>
-    }
-</section>
+        }
+    </ChildContent>
+</PageShell>
 
 @code {
-    private static readonly QualityPreset[] VideoPresets =
-        [QualityPreset.Best, QualityPreset.P1080, QualityPreset.P720, QualityPreset.P480];
-
     private string _url = "";
-    private bool _audio;
-    private QualityPreset _videoQuality = QualityPreset.Best;
+    private QualityPreset _quality = QualityPreset.Best;
     private string? _error;
     private bool _starting;
     private bool _clearing;
 
-    private QualityPreset Quality => _audio ? QualityPreset.AudioMp3 : _videoQuality;
-    private MediaSourceKind DetectedSource => MediaSource.Detect(_url);
-
     private int ActiveCount => Hub.Active.Count;
+    private int ReadyCount => Hub.Jobs.Count(job => job.Status == JobStatus.Completed);
     private IReadOnlyList<DownloadJob> Finished => [.. Hub.Jobs.Where(job => !job.IsActive)];
 
     protected override async Task OnInitializedAsync()
@@ -158,31 +104,25 @@
     private void OnHubChanged() => InvokeAsync(StateHasChanged);
 
     /// <summary>
-    /// Метаданные отдельно не запрашиваются: сервер читает их первым шагом
-    /// задачи и рассылает через SignalR. Карточка появляется сразу со статусом
-    /// «Читаю данные», потом сама обзаводится названием и обложкой.
+    /// Метаданные больше не запрашиваются отдельно: сервер всё равно читает их
+    /// первым шагом задачи и рассылает через SignalR. Карточка появляется
+    /// мгновенно со статусом «Читаю данные», потом сама обзаводится названием
+    /// и обложкой. Один клик вместо двух.
     /// </summary>
     private async Task StartAsync()
     {
-        if (_starting || string.IsNullOrWhiteSpace(_url))
-            return;
-
         _starting = true;
         _error = null;
 
         try
         {
-            var job = await Api.StartAsync(_url, Quality);
+            var job = await Api.StartAsync(_url, _quality);
             Hub.Track(job);
             _url = "";
         }
         catch (ApiException ex)
         {
             _error = ex.Message;
-        }
-        catch (HttpRequestException)
-        {
-            _error = "Сервер не отвечает. Проверьте, что он запущен.";
         }
         finally
         {

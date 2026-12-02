@@ -290,6 +290,9 @@ public sealed class YtDlpRunner(
         if (!string.IsNullOrWhiteSpace(_options.Proxy))
             args.AddRange(["--proxy", _options.Proxy]);
 
+        if (!string.IsNullOrWhiteSpace(_options.Impersonate))
+            args.AddRange(["--impersonate", _options.Impersonate]);
+
         if (!string.IsNullOrWhiteSpace(_options.JsRuntimes))
             args.AddRange(["--js-runtimes", _options.JsRuntimes]);
 

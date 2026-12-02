@@ -42,6 +42,15 @@ public sealed class YtDlpOptions
     public string Proxy { get; set; } = "";
 
     /// <summary>
+    /// Маскировка TLS-рукопожатия под браузер (--impersonate), например "chrome".
+    /// Нужна для обходчиков DPI вроде ByeDPI: они режут первый пакет соединения,
+    /// и с коротким рукопожатием Python-клиента обход не срабатывает, а с
+    /// браузерным — срабатывает. Требует сборку yt-dlp с curl_cffi (yt-dlp.exe
+    /// и yt-dlp_linux её включают, Python-скрипт yt-dlp — нет).
+    /// </summary>
+    public string Impersonate { get; set; } = "";
+
+    /// <summary>
     /// Хосты, с которых разрешено качать. Поддомены разрешаются автоматически:
     /// "youtube.com" пропускает и www.youtube.com, и m.youtube.com.
     /// Пустой список = разрешено всё (не делайте так на публичном сервере).

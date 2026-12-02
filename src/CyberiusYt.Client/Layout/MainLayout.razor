@@ -1,5 +1,4 @@
 ﻿@inherits LayoutComponentBase
-@implements IDisposable
 
 <SAmbient />
 
@@ -8,13 +7,13 @@
         <SSidebar>
             <BrandContent>
                 <span class="brand-dot"></span>
-                <span class="brand-name">Cyberius</span>
+                <span>Cyberius</span>
+                <span class="brand-env">@Env</span>
             </BrandContent>
 
             <ChildContent>
-                <SNavGroup Label="Разделы" />
-                <SNavLink Href="" Icon="@SIcons.Home" Match="NavLinkMatch.All">Скачать</SNavLink>
-                <SNavLink Href="jobs" Icon="@SIcons.List">Все загрузки</SNavLink>
+                <SNavGroup Label="Загрузка" />
+                <SNavLink Href="" Icon="@SIcons.Home" Match="NavLinkMatch.All">Загрузки</SNavLink>
             </ChildContent>
 
             <FooterContent>
@@ -26,7 +25,9 @@
     <HeaderContent>
         <SHeader>
             <StartContent>
-                <SBadge Level="@ConnectionLevel" Pulse="@Hub.IsConnected">@ConnectionText</SBadge>
+                <SBadge Level="@ConnectionLevel" Pulse="@Hub.IsConnected">
+                    @ConnectionText
+                </SBadge>
             </StartContent>
             <ChildContent>
                 <SThemeToggle />
@@ -35,9 +36,9 @@
     </HeaderContent>
 
     <ChildContent>
-        <main class="app-main">
+        <div class="app-main">
             @Body
-        </main>
+        </div>
     </ChildContent>
 </SShell>
 
@@ -46,8 +47,9 @@
 @code {
     [Inject] private JobHub Hub { get; set; } = null!;
 
-    // Три состояния вместо двух: пока идёт первое подключение, «Нет связи»
-    // пугает зря — это обычная секунда загрузки, а не ошибка.
+    private string Env => OperatingSystem.IsBrowser() ? "WASM" : "SERVER";
+
+    // Пока идёт первое подключение, «Нет связи» пугает зря.
     private string ConnectionText =>
         Hub.IsConnected ? "На связи"
         : Hub.ConnectionError is not null ? "Нет связи"
@@ -61,6 +63,4 @@
     protected override void OnInitialized() => Hub.Changed += Refresh;
 
     private void Refresh() => InvokeAsync(StateHasChanged);
-
-    public void Dispose() => Hub.Changed -= Refresh;
 }
