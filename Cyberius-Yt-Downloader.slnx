@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="compose.yaml" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/CyberiusYt.Client/CyberiusYt.Client.csproj" />
     <Project Path="src/CyberiusYt.Server/CyberiusYt.Server.csproj" />

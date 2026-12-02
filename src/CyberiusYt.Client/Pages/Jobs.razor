@@ -2,9 +2,9 @@
 @implements IDisposable
 @inject JobHub Hub
 
-<PageTitle>Загрузки</PageTitle>
+<PageTitle>Все загрузки — Cyberius</PageTitle>
 
-<PageShell Title="Загрузки"
+<PageShell Title="Все загрузки"
            Subtitle="Готовые файлы хранятся несколько часов, потом удаляются автоматически.">
 
     <HeaderContent>
@@ -25,20 +25,23 @@
 
         @if (Hub.Jobs.Count == 0)
         {
-            <SEmpty Title="Здесь пока ничего нет"
-                    Description="Готовые файлы появятся в этом списке и будут доступны несколько часов." />
+            <SEmpty Icon="@SIcons.Layers"
+                    Title="Здесь пока ничего нет"
+                    Text="Готовые файлы появятся в этом списке и будут доступны несколько часов." />
         }
         else
         {
-            @foreach (var job in Hub.Jobs)
-            {
-                <JobCard Job="job" OnError="@(ShowError)" @key="job.Id" />
-            }
+            <div class="jobs__list">
+                @foreach (var job in Hub.Jobs)
+                {
+                    <JobCard Job="job" OnError="@(ShowError)" @key="job.Id" />
+                }
+            </div>
         }
 
         @if (_error is not null)
         {
-            <SAlert Level="SAlertLevel.Error" Title="Не вышло" Dismissible>
+            <SAlert Level="SAlertLevel.Error" Title="Не получилось" Dismissible OnDismiss="() => _error = null">
                 @_error
             </SAlert>
         }
@@ -59,11 +62,7 @@
 
     private void OnHubChanged() => InvokeAsync(StateHasChanged);
 
-    private void ShowError(string message)
-    {
-        _error = message;
-        StateHasChanged();
-    }
+    private void ShowError(string message) => _error = message;
 
     public void Dispose() => Hub.Changed -= OnHubChanged;
 }

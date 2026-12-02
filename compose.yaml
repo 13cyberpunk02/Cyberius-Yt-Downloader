@@ -1,0 +1,39 @@
+﻿services:
+  app:
+    build:
+      context: .      
+    image: cyberius-yt:latest
+    restart: unless-stopped
+
+    ports:      
+      - "127.0.0.1:8080:8080"
+
+    volumes:      
+      - data:/data
+
+    environment:      
+      YtDlp__MaxConcurrentDownloads: "2"
+      YtDlp__RetentionHours: "6"
+      YtDlp__RateLimit: "5M"
+      # Поддомены (www., m., music.) разрешаются автоматически.
+      YtDlp__AllowedHosts__0: "youtube.com"
+      YtDlp__AllowedHosts__1: "youtu.be"
+      YtDlp__AllowedHosts__2: "instagram.com"
+      # Если YouTube недоступен из сети сервера напрямую:
+      YtDlp__Proxy: "socks5://localhost:1081"
+      #YtDlp__ExtraArguments__0: "--extractor-args"
+      #YtDlp__ExtraArguments__1: "youtube:player_client=tv,web_safari"
+
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  data:

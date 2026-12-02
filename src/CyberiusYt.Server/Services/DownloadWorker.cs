@@ -56,9 +56,10 @@ public sealed class DownloadWorker(
         if (jsRuntime is null)
         {
             logger.LogWarning(
-                "Не найден JS-рантайм (deno или node). Часть роликов не скачается: " +
-                "YouTube требует решения JS-челленджа. Поставьте deno и перезапустите сервер, " +
-                "чтобы процесс подхватил обновлённый PATH.");
+                "Не найден deno{Location}. Ролики YouTube скачиваться не будут: " +
+                "YouTube требует решения JS-челленджа. Поставьте deno в PATH или укажите путь " +
+                "в YtDlp:JsRuntimes, например \"deno:C:/tools/deno.exe\".",
+                string.IsNullOrWhiteSpace(_options.JsRuntimes) ? " в PATH" : $" ('{_options.JsRuntimes}')");
         }
         else
         {

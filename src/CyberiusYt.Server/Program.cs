@@ -46,9 +46,12 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors(ClientCorsPolicy);
- 
+app.UseBlazorFrameworkFiles();
+app.UseStaticFiles();
+
+
 app.MapApi();
 app.MapHub<DownloadHub>("/hubs/downloads");
-
+app.MapFallbackToFile("index.html");
 
 app.Run();

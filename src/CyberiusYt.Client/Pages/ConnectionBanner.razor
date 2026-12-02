@@ -1,4 +1,5 @@
 ﻿@inject JobHub Hub
+@implements IDisposable
 
 @if (Hub.ConnectionError is not null)
 {
@@ -26,6 +27,14 @@ else if (!Hub.IsConnected)
 
 @code {
     private bool _retrying;
+
+    // У баннера нет параметров, поэтому перерисовка родителя его не трогает —
+    // без собственной подписки он навсегда застревал в «Восстанавливаю соединение».
+    protected override void OnInitialized() => Hub.Changed += Refresh;
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Hub.Changed -= Refresh;
 
     private async Task RetryAsync()
     {

@@ -68,6 +68,8 @@ public sealed class YtDlpRunner(
     {
         Directory.CreateDirectory(targetDirectory);
  
+        var (format, sort) = BuildFormatSelector(quality);
+ 
         var args = new List<string>
         {
             // Без --newline yt-dlp перерисовывает строку прогресса через \r,
@@ -80,13 +82,18 @@ public sealed class YtDlpRunner(
             "--progress-template",
             $"download:{ProgressParser.Marker}%(progress._percent_str)s@%(progress._speed_str)s@%(progress._eta_str)s@%(progress._total_bytes_str)s@%(progress._total_bytes_estimate_str)s",
  
-            "-f", BuildFormatSelector(quality),
+            "-f", format,
  
             "-P", targetDirectory,
             "-o", "%(title).120B.%(ext)s",
  
             "--no-mtime",
-            "--restrict-filenames"
+            "--restrict-filenames",
+
+            // Пост-карусель в Instagram yt-dlp видит как плейлист и качает
+            // каждый ролик отдельным файлом. Берём только первый —
+            // на обычные одиночные ролики флаг не влияет.
+            "--playlist-items", "1"
         };
  
         if (quality == QualityPreset.AudioMp3)
@@ -97,6 +104,9 @@ public sealed class YtDlpRunner(
         {
             args.AddRange(["--merge-output-format", "mp4"]);
         }
+ 
+        if (!string.IsNullOrWhiteSpace(sort))
+            args.AddRange(["-S", sort]);
  
         AddCommonArgs(args);
         args.Add(url.ToString());
@@ -164,7 +174,17 @@ public sealed class YtDlpRunner(
                 $"Не удалось запустить '{_options.ExecutablePath}'. " +
                 "Проверьте YtDlp:ExecutablePath в appsettings.json.");
         }
- 
+
+        // По таймауту stderr обычно пуст: yt-dlp молча повторяет запросы
+        // к сайту, до которого не может достучаться (--no-warnings глушит
+        // сообщения о ретраях). Почти всегда это сетевая блокировка.
+        if (ex is TimeoutException && Explain(output) is null)
+        {
+            return new YtDlpException(
+                "yt-dlp не дождался ответа от сайта. Скорее всего, сайт недоступен из сети сервера — " +
+                "задайте прокси в YtDlp:Proxy (например socks5://127.0.0.1:1080).");
+        }
+
         return new YtDlpException(Describe(output, fallback));
     }
  
@@ -220,7 +240,20 @@ public sealed class YtDlpRunner(
     /// </summary>
     public async Task<string?> TryFindJsRuntimeAsync(CancellationToken ct)
     {
-        foreach (var candidate in (string[])["deno", "node"])
+        // Без --js-runtimes yt-dlp использует только deno из PATH, поэтому
+        // найденный node ещё не значит, что челленджи будут решаться.
+        string[] candidates = ["deno"];
+
+        if (!string.IsNullOrWhiteSpace(_options.JsRuntimes))
+        {
+            // Формат "deno" или "deno:C:/path/deno.exe" — двоеточие после имени
+            // отделяет путь; двоеточие диска (C:) идёт уже после него.
+            var spec = _options.JsRuntimes.Trim();
+            var separator = spec.IndexOf(':');
+            candidates = [separator > 0 ? spec[(separator + 1)..] : spec];
+        }
+
+        foreach (var candidate in candidates)
         {
             try
             {
@@ -254,6 +287,12 @@ public sealed class YtDlpRunner(
         else if (!string.IsNullOrWhiteSpace(_options.CookiesFromBrowser))
             args.AddRange(["--cookies-from-browser", _options.CookiesFromBrowser]);
  
+        if (!string.IsNullOrWhiteSpace(_options.Proxy))
+            args.AddRange(["--proxy", _options.Proxy]);
+
+        if (!string.IsNullOrWhiteSpace(_options.JsRuntimes))
+            args.AddRange(["--js-runtimes", _options.JsRuntimes]);
+
         if (!string.IsNullOrWhiteSpace(_options.RateLimit))
             args.AddRange(["--limit-rate", _options.RateLimit]);
  
@@ -261,14 +300,28 @@ public sealed class YtDlpRunner(
             args.AddRange(_options.ExtraArguments);
     }
  
-    private static string BuildFormatSelector(QualityPreset quality) => quality switch
+    /// <summary>
+    /// Возвращает пару «селектор формата — правило сортировки».
+    ///
+    /// Раньше здесь были жёсткие фильтры вида bestvideo[height&lt;=1080]+bestaudio.
+    /// Они ломаются, когда player_client отдаёт урезанный набор форматов:
+    /// подходящего просто нет, и yt-dlp падает с «Requested format is not
+    /// available» вместо того, чтобы взять ближайший.
+    ///
+    /// Сортировка через -S работает иначе: селектор bv*+ba/b совпадает всегда,
+    /// а -S res:720 лишь задаёт предпочтение. Если ролик доступен только
+    /// в 480p, скачается 480p, а не ошибка.
+    /// </summary>
+    private static (string Format, string? Sort) BuildFormatSelector(QualityPreset quality) => quality switch
     {
-        QualityPreset.Best => "bestvideo*+bestaudio/best",
-        QualityPreset.P1080 => "bestvideo[height<=1080]+bestaudio/best[height<=1080]",
-        QualityPreset.P720 => "bestvideo[height<=720]+bestaudio/best[height<=720]",
-        QualityPreset.P480 => "bestvideo[height<=480]+bestaudio/best[height<=480]",
-        QualityPreset.AudioMp3 => "bestaudio/best",
-        _ => "bestvideo*+bestaudio/best"
+        // ext:mp4:m4a — предпочитаем контейнеры, которые ffmpeg склеит без
+        // перекодирования. Это предпочтение, а не требование.
+        QualityPreset.Best => ("bv*+ba/b", "ext:mp4:m4a"),
+        QualityPreset.P1080 => ("bv*+ba/b", "res:1080,ext:mp4:m4a"),
+        QualityPreset.P720 => ("bv*+ba/b", "res:720,ext:mp4:m4a"),
+        QualityPreset.P480 => ("bv*+ba/b", "res:480,ext:mp4:m4a"),
+        QualityPreset.AudioMp3 => ("ba/b", "ext:m4a"),
+        _ => ("bv*+ba/b", "ext:mp4:m4a")
     };
  
     private static VideoInfo ParseInfo(string json, string stderr)
@@ -381,8 +434,63 @@ public sealed class YtDlpRunner(
  
         if (string.IsNullOrWhiteSpace(message))
             return fallback;
- 
+
+        var hint = Explain(stderr);
+        if (hint is not null)
+            return hint;
+
         return message.Length > 400 ? message[..400] + "…" : message;
+    }
+
+    /// <summary>
+    /// Типовые ошибки, у которых сообщение yt-dlp ничего не говорит человеку
+    /// без опыта. Возвращает понятное объяснение или null.
+    /// </summary>
+    private static string? Explain(string stderr)
+    {
+        bool Has(string text) => stderr.Contains(text, StringComparison.OrdinalIgnoreCase);
+
+        if (Has("[Instagram]") &&
+            (Has("empty media response") || Has("login required") || Has("rate-limit") ||
+             Has("Requested content is not available") || Has("--cookies")))
+        {
+            return "Instagram не отдаёт этот ролик без входа в аккаунт. Нужны cookies Instagram: " +
+                   "задайте YtDlp:CookiesFromBrowser (локально) или положите cookies.txt в YtDlp:CookiesFile (на сервере).";
+        }
+
+        if (Has("[Instagram]") && Has("No video formats found"))
+            return "В этом посте Instagram нет видео — только фото.";
+
+        if (Has("Sign in to confirm") || Has("not a bot"))
+        {
+            return "YouTube требует подтвердить, что вы не бот. Нужны cookies YouTube " +
+                   "(YtDlp:CookiesFile или YtDlp:CookiesFromBrowser) или другой IP/прокси.";
+        }
+
+        if (Has("UNEXPECTED_EOF_WHILE_READING") || Has("Connection reset") ||
+            Has("timed out") || Has("Unable to download webpage") || Has("getaddrinfo failed") ||
+            Has("Failed to resolve"))
+        {
+            return "Сервер не может подключиться к сайту — похоже на блокировку на уровне сети. " +
+                   "Задайте прокси в YtDlp:Proxy (например socks5://127.0.0.1:1080).";
+        }
+
+        if (Has("Private video") || Has("This video is private"))
+            return "Видео приватное.";
+
+        if (Has("Video unavailable") || Has("This video is not available"))
+            return "Видео недоступно: удалено или заблокировано в регионе сервера.";
+
+        if (Has("ffmpeg") && (Has("not found") || Has("not installed")))
+            return "Не найден ffmpeg — он нужен для склейки видео со звуком и для MP3. Проверьте YtDlp:FfmpegPath.";
+
+        if (Has("No supported JavaScript runtime") || Has("n challenge solving failed"))
+        {
+            return "yt-dlp не смог решить JS-челлендж YouTube: не найден deno. " +
+                   "Установите deno или укажите путь в YtDlp:JsRuntimes (\"deno:C:/path/deno.exe\").";
+        }
+
+        return null;
     }
  
     private static string? GetString(JsonElement element, string property) =>

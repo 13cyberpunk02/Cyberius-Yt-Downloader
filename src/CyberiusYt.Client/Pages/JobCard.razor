@@ -1,138 +1,139 @@
 ﻿@inject DownloadApi Api
 
-<SCard Eyebrow="@Job.Quality.ToDisplayName()"
-       Title="@DisplayTitle"
-       Icon="@StatusIcon"
-       Variant="@(Job.IsActive ? SCardVariant.Neon : SCardVariant.Default)">
-
-    <ActionsContent>
-        <SBadge Level="@StatusLevel" Pulse="@Job.IsActive">@StatusLabel</SBadge>
-    </ActionsContent>
-
-    <ChildContent>
-        <div class="job-card">
-            @if (!string.IsNullOrEmpty(Job.ThumbnailUrl))
-            {
-                <img class="job-card__thumb" src="@Job.ThumbnailUrl" alt="" loading="lazy" />
-            }
-
-            <div class="job-card__body">
-                @if (Job.Status == JobStatus.Failed)
-                {
-                    <SAlert Level="SAlertLevel.Error" Title="Скачать не получилось">
-                        @Job.Error
-                    </SAlert>
-                }
-                else if (Job.Status == JobStatus.Cancelled)
-                {
-                    <SAlert Level="SAlertLevel.Info" Title="Отменено">
-                        Задача остановлена, временные файлы удалены.
-                    </SAlert>
-                }
-                else if (Job.Status == JobStatus.Completed)
-                {
-                    <p class="job-card__file">
-                        @Job.FileName
-                        <span class="job-card__size">@FormatSize(Job.FileSizeBytes)</span>
-                    </p>
-                }
-                else
-                {
-                    <SProgress Value="@ProgressValue"
-                               ShowValue="@(Job.Percent >= 0)"
-                               Label="@StatusLabel" />
-
-                    @if (Job.Speed is not null || Job.Eta is not null || Job.TotalSize is not null)
-                    {
-                        <p class="job-card__meta">
-                            @if (Job.Speed is not null)
-                            {
-                                <span>@Job.Speed</span>
-                            }
-                            @if (Job.Eta is not null)
-                            {
-                                <span>осталось @Job.Eta</span>
-                            }
-                            @if (Job.TotalSize is not null)
-                            {
-                                <span>из @Job.TotalSize</span>
-                            }
-                        </p>
-                    }
-                }
-            </div>
-        </div>
-    </ChildContent>
-
-    <FooterContent>
-        @if (Job.CanDownload)
+<article class="job @StatusClass">
+    <div class="job__thumb">
+        @if (!string.IsNullOrEmpty(Job.ThumbnailUrl) && !_thumbFailed)
         {
-            <a class="job-card__link" href="@Api.FileUrl(Job.Id)" download>
-                <SButton Variant="SVariant.Primary" Icon="@SIcons.Check">Сохранить файл</SButton>
-            </a>
-        }
-
-        <div style="flex:1"></div>
-
-        @if (Job.IsActive)
-        {
-            <SButton Variant="SVariant.Ghost" OnClick="@(CancelAsync)" Disabled="@_busy">
-                Отменить
-            </SButton>
+            @* CDN Instagram часто запрещает встраивать обложки на чужие сайты —
+               при ошибке показываем заглушку, а не иконку битой картинки. *@
+            <img src="@Job.ThumbnailUrl" alt="" loading="lazy" referrerpolicy="no-referrer"
+                 @onerror="() => _thumbFailed = true" />
         }
         else
         {
-            <SButton Variant="SVariant.Ghost" OnClick="@(DeleteAsync)" Disabled="@_busy">
-                Убрать
-            </SButton>
+            <span class="job__thumb-fallback @Source.CssClass()">@Source.DisplayName()</span>
         }
-    </FooterContent>
-</SCard>
+        <span class="job__kind">@(Job.Quality == QualityPreset.AudioMp3 ? "MP3" : "MP4")</span>
+    </div>
+
+    <div class="job__main">
+        <div class="job__top">
+            <h3 class="job__title" title="@DisplayTitle">@DisplayTitle</h3>
+            <SBadge Level="@StatusLevel" Pulse="@Job.IsActive">@StatusLabel</SBadge>
+        </div>
+
+        <p class="job__meta">
+            <span class="src @Source.CssClass()">@Source.DisplayName()</span>
+            <span>@Job.Quality.ToDisplayName()</span>
+            @if (Job.Status == JobStatus.Completed)
+            {
+                <span>@FormatSize(Job.FileSizeBytes)</span>
+            }
+        </p>
+
+        @if (Job.IsActive)
+        {
+            <SProgress Value="@ProgressValue"
+                       Indeterminate="@IsIndeterminate"
+                       ShowValue="@(!IsIndeterminate)" />
+
+            @if (Job.Speed is not null || Job.Eta is not null || Job.TotalSize is not null)
+            {
+                <p class="job__stats">
+                    @if (Job.Speed is not null)
+                    {
+                        <span>@Job.Speed</span>
+                    }
+                    @if (Job.Eta is not null)
+                    {
+                        <span>осталось @Job.Eta</span>
+                    }
+                    @if (Job.TotalSize is not null)
+                    {
+                        <span>из @Job.TotalSize</span>
+                    }
+                </p>
+            }
+        }
+        else if (Job.Status == JobStatus.Failed)
+        {
+            <p class="job__error">@Job.Error</p>
+        }
+        else if (Job.Status == JobStatus.Cancelled)
+        {
+            <p class="job__note">Загрузка остановлена, временные файлы удалены.</p>
+        }
+        else if (Job.Status == JobStatus.Completed)
+        {
+            <p class="job__file" title="@Job.FileName">@Job.FileName</p>
+        }
+    </div>
+
+    <div class="job__actions">
+        @if (Job.CanDownload)
+        {
+            <a class="job__save" href="@Api.FileUrl(Job.Id)" download>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+                Сохранить
+            </a>
+        }
+
+        @if (Job.IsActive)
+        {
+            <button type="button" class="link-btn" @onclick="CancelAsync" disabled="@_busy">Отменить</button>
+        }
+        else
+        {
+            <button type="button" class="icon-btn" @onclick="DeleteAsync" disabled="@_busy"
+                    title="Убрать из списка" aria-label="Убрать из списка">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+        }
+    </div>
+</article>
 
 @code {
     [Parameter, EditorRequired] public DownloadJob Job { get; set; } = null!;
     [Parameter] public EventCallback<string> OnError { get; set; }
 
     private bool _busy;
+    private bool _thumbFailed;
+
+    private MediaSourceKind Source => MediaSource.Detect(Job.Url);
 
     /// <summary>
-    /// Первые пару секунд после создания задачи названия ещё нет — сервер
-    /// только идёт за метаданными. Показываем ссылку, чтобы карточка
-    /// не выглядела пустой и было понятно, какая именно это загрузка.
+    /// Первые секунды после создания названия ещё нет — сервер только идёт
+    /// за метаданными. Показываем ссылку, чтобы было видно, какая это загрузка.
     /// </summary>
     private string DisplayTitle =>
         !string.IsNullOrWhiteSpace(Job.Title) ? Job.Title : ShortUrl;
 
-    private string ShortUrl
-    {
-        get
-        {
-            if (!Uri.TryCreate(Job.Url, UriKind.Absolute, out var uri))
-                return Job.Url;
+    private string ShortUrl =>
+        Uri.TryCreate(Job.Url, UriKind.Absolute, out var uri)
+            ? uri.Host.Replace("www.", "") + uri.PathAndQuery
+            : Job.Url;
 
-            // Разбираем запрос вручную: тянуть System.Web в WASM ради одного
-            // параметра не стоит, тримминг такие ссылки не любит.
-            foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var separator = pair.IndexOf('=');
-                if (separator > 0 && pair[..separator] == "v")
-                    return Uri.UnescapeDataString(pair[(separator + 1)..]);
-            }
+    // Пока нет процентов (очередь, чтение данных, склейка, поток без
+    // Content-Length) — бегущая полоса честнее, чем застывший ноль.
+    private bool IsIndeterminate =>
+        Job.Status is JobStatus.Queued or JobStatus.FetchingInfo or JobStatus.Processing || Job.Percent < 0;
 
-            return uri.Host + uri.AbsolutePath;
-        }
-    }
-
-    // Percent == -1 означает, что yt-dlp не знает общий размер
-    // (живой эфир, отдача без Content-Length).
     private double ProgressValue => Job.Percent < 0 ? 0 : Job.Percent;
+
+    private string StatusClass => Job.Status switch
+    {
+        JobStatus.Completed => "job--done",
+        JobStatus.Failed => "job--failed",
+        JobStatus.Cancelled => "job--cancelled",
+        _ => "job--active"
+    };
 
     private string StatusLabel => Job.Status switch
     {
         JobStatus.Queued => "В очереди",
         JobStatus.FetchingInfo => "Читаю данные",
         JobStatus.Downloading => "Скачиваю",
-        JobStatus.Processing => "Собираю видео и звук",
+        JobStatus.Processing => Job.Quality == QualityPreset.AudioMp3 ? "Конвертирую" : "Собираю файл",
         JobStatus.Completed => "Готово",
         JobStatus.Failed => "Ошибка",
         JobStatus.Cancelled => "Отменено",
@@ -145,14 +146,6 @@
         JobStatus.Failed => SBadgeLevel.Error,
         JobStatus.Cancelled => SBadgeLevel.Neutral,
         _ => SBadgeLevel.Info
-    };
-
-    private string StatusIcon => Job.Status switch
-    {
-        JobStatus.Completed => SIcons.Check,
-        JobStatus.Failed => SIcons.CircleAlert,
-        JobStatus.Cancelled => SIcons.Circle,
-        _ => SIcons.Layers
     };
 
     private async Task CancelAsync()

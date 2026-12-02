@@ -1,18 +1,18 @@
-﻿<header class="page-head">
-    <h1 class="page-title">@Title</h1>
+﻿<header class="hero">
+    <div class="hero__row">
+        <h1 class="hero__title">@Title</h1>
+        @if (HeaderContent is not null)
+        {
+            <div class="hero__extra">@HeaderContent</div>
+        }
+    </div>
     @if (!string.IsNullOrWhiteSpace(Subtitle))
     {
-        <p class="page-subtitle">@Subtitle</p>
-    }
-    @if (HeaderContent is not null)
-    {
-        <div class="page-head__extra">@HeaderContent</div>
+        <p class="hero__lead">@Subtitle</p>
     }
 </header>
 
-<div class="page-body">
-    @ChildContent
-</div>
+@ChildContent
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";

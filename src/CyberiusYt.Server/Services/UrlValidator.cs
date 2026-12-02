@@ -39,34 +39,54 @@ public sealed class UrlValidator(IOptions<YtDlpOptions> options)
  
         if (_options.AllowedHosts.Length > 0)
         {
-            var host = parsed.Host.ToLowerInvariant();
-            var allowed = _options.AllowedHosts.Any(h =>
-                string.Equals(h, host, StringComparison.OrdinalIgnoreCase));
- 
-            if (!allowed)
+            if (!IsAllowedHost(parsed.Host))
             {
-                error = $"Хост {parsed.Host} не разрешён. Можно качать с: {string.Join(", ", _options.AllowedHosts)}";
+                error = $"Хост {parsed.Host} не разрешён. Можно качать с: {string.Join(", ", _options.AllowedHosts.Distinct())}";
                 return false;
             }
         }
- 
+
         // Ссылки вида ...&list=... уводят yt-dlp в плейлист целиком.
         // Мы всё равно передаём --no-playlist, но лучше убрать параметр заранее,
         // чтобы в интерфейсе показывался тот ролик, который человек ожидает.
-        uri = StripPlaylistParams(parsed);
+        uri = StripNoiseParams(parsed);
         return true;
     }
- 
-    private static Uri StripPlaylistParams(Uri uri)
+
+    /// <summary>
+    /// Точное совпадение или поддомен: "youtube.com" пропускает www./m./music.youtube.com.
+    /// Проверяем именно по ".", чтобы evil-youtube.com не прошёл.
+    /// </summary>
+    private bool IsAllowedHost(string host)
+    {
+        host = host.TrimEnd('.').ToLowerInvariant();
+
+        return _options.AllowedHosts.Any(allowed =>
+        {
+            var h = allowed.Trim().TrimEnd('.').ToLowerInvariant();
+            return h.Length > 0 && (host == h || host.EndsWith("." + h, StringComparison.Ordinal));
+        });
+    }
+
+    private static Uri StripNoiseParams(Uri uri)
     {
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
         if (query.Count == 0)
             return uri;
- 
+
+        // YouTube: плейлисты и трекинг из кнопки «Поделиться».
         query.Remove("list");
         query.Remove("index");
         query.Remove("start_radio");
         query.Remove("pp");
+        query.Remove("si");
+        query.Remove("feature");
+
+        // Instagram: трекинг из кнопки «Поделиться».
+        query.Remove("igsh");
+        query.Remove("igshid");
+        query.Remove("utm_source");
+        query.Remove("utm_medium");
  
         var builder = new UriBuilder(uri)
         {

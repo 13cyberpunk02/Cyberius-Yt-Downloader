@@ -2,13 +2,10 @@
 <html lang="ru" data-solly-theme="dark">
 
 <head>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Загрузчик видео</title>
-    <base href="/"/>
-
-    <link rel="preload" id="webassembly"/>
-
+    <base href="/" />
 
     <script>
         (function () {
@@ -17,26 +14,23 @@
         })();
     </script>
 
-    <link rel="stylesheet" href="_content/SollyUI/solly.css"/>
-    <link rel="stylesheet" href="css/app.css"/>
-    <link rel="icon" type="image/png" href="favicon.png"/>
-
-    <script type="importmap"></script>
+    <link rel="stylesheet" href="_content/SollyUI/solly.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
 </head>
 
 <body>
-    <div id="app">
-        <div class="boot">Загружаю приложение…</div>
-    </div>
+<div id="app">
+    <div class="boot">Загружаю приложение…</div>
+</div>
 
-    <div id="blazor-error-ui">
-        Что-то сломалось. Перезагрузите страницу.
-        <a href="" class="reload">Перезагрузить</a>
-        <span class="dismiss">×</span>
-    </div>
-    <Routes @rendermode="InteractiveServer"/>
-    <script src="_framework/blazor.webassembly.js"></script>
+<div id="blazor-error-ui">
+    Что-то сломалось. Перезагрузите страницу.
+    <a href="" class="reload">Перезагрузить</a>
+    <span class="dismiss">×</span>
+</div>
 
+<script src="_framework/blazor.webassembly.js"></script>
 </body>
 
 </html>

@@ -28,14 +28,29 @@ public sealed class YtDlpOptions
     /// <summary>Как часто крутится уборщик.</summary>
     public int CleanupIntervalMinutes { get; set; } = 15;
  
-    /// <summary>Хосты, с которых разрешено качать. Пустой список = разрешено всё (не делайте так на публичном сервере).</summary>
+    /// <summary>
+    /// JS-рантайм для челленджей YouTube в синтаксисе --js-runtimes: "deno",
+    /// "node" или "deno:C:/tools/deno.exe". Пусто — yt-dlp ищет deno в PATH
+    /// (node по умолчанию не используется, даже если установлен).
+    /// </summary>
+    public string JsRuntimes { get; set; } = "";
+
+    /// <summary>
+    /// Прокси для yt-dlp: "http://host:port", "socks5://user:pass@host:port".
+    /// Нужен, если YouTube недоступен из сети сервера напрямую.
+    /// </summary>
+    public string Proxy { get; set; } = "";
+
+    /// <summary>
+    /// Хосты, с которых разрешено качать. Поддомены разрешаются автоматически:
+    /// "youtube.com" пропускает и www.youtube.com, и m.youtube.com.
+    /// Пустой список = разрешено всё (не делайте так на публичном сервере).
+    /// </summary>
     public string[] AllowedHosts { get; set; } =
     [
         "youtube.com",
-        "www.youtube.com",
-        "m.youtube.com",
-        "music.youtube.com",
-        "youtu.be"
+        "youtu.be",
+        "instagram.com"
     ];
  
     /// <summary>Куки файлом в формате Netscape. Единственный вариант на сервере, где браузера нет.</summary>

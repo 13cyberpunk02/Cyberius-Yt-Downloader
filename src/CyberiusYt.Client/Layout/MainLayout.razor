@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
 
 <SAmbient />
 
@@ -7,17 +8,17 @@
         <SSidebar>
             <BrandContent>
                 <span class="brand-dot"></span>
-                <span>Cyberius</span>
-                <span class="brand-env">@Env</span>
+                <span class="brand-name">Cyberius</span>
             </BrandContent>
 
             <ChildContent>
-                <SNavGroup Label="Загрузка" />
-                <SNavLink Href="" Icon="@SIcons.Home" Match="NavLinkMatch.All">Загрузки</SNavLink>
+                <SNavGroup Label="Разделы" />
+                <SNavLink Href="" Icon="@SIcons.Home" Match="NavLinkMatch.All">Скачать</SNavLink>
+                <SNavLink Href="jobs" Icon="@SIcons.List">Все загрузки</SNavLink>
             </ChildContent>
 
             <FooterContent>
-                <SCollapseButton />
+                <SCollapseButton CollapseText="Свернуть" ExpandText="Развернуть" />
             </FooterContent>
         </SSidebar>
     </SidebarContent>
@@ -25,10 +26,7 @@
     <HeaderContent>
         <SHeader>
             <StartContent>
-                <SBadge Level="@(Hub.IsConnected ? SBadgeLevel.Success : SBadgeLevel.Neutral)"
-                        Pulse="@Hub.IsConnected">
-                    @(Hub.IsConnected ? "На связи" : "Нет связи")
-                </SBadge>
+                <SBadge Level="@ConnectionLevel" Pulse="@Hub.IsConnected">@ConnectionText</SBadge>
             </StartContent>
             <ChildContent>
                 <SThemeToggle />
@@ -37,9 +35,9 @@
     </HeaderContent>
 
     <ChildContent>
-        <div class="app-main">
+        <main class="app-main">
             @Body
-        </div>
+        </main>
     </ChildContent>
 </SShell>
 
@@ -48,9 +46,21 @@
 @code {
     [Inject] private JobHub Hub { get; set; } = null!;
 
-    private string Env => OperatingSystem.IsBrowser() ? "WASM" : "SERVER";
+    // Три состояния вместо двух: пока идёт первое подключение, «Нет связи»
+    // пугает зря — это обычная секунда загрузки, а не ошибка.
+    private string ConnectionText =>
+        Hub.IsConnected ? "На связи"
+        : Hub.ConnectionError is not null ? "Нет связи"
+        : "Подключаюсь…";
+
+    private SBadgeLevel ConnectionLevel =>
+        Hub.IsConnected ? SBadgeLevel.Success
+        : Hub.ConnectionError is not null ? SBadgeLevel.Error
+        : SBadgeLevel.Neutral;
 
     protected override void OnInitialized() => Hub.Changed += Refresh;
 
     private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Hub.Changed -= Refresh;
 }
